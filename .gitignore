@@ -1,0 +1,32 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# 实验输出（后续可以排除汇总表和 README 用的图）
+results/*
+!results/.gitkeep
+*.log
+
+# Gurobi
+gurobi.lic
+*.lp
+*.mps
+*.sol
+
+# C++ 构建（未来可能涉及C++相关）
+build/
+*.so
+*.pyd
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.ipynb_checkpoints/
+.DS_Store
