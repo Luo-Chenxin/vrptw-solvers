@@ -18,7 +18,9 @@ def test_truncate_not_round():
 
 
 def test_integer_distance_not_lost():
-    # 3-4-5 三角形：截断不能因为浮点误差把 5.0 变成 4.9
+    # 3-4-5 三角形：整数距离截断后必须保持不变。
+    # 注意：这个用例里 5.0*10 恰好是精确的 50，去掉 instance.py 的 +1e-9 它也能通过；
+    # Solomon 坐标都是整数，实测 56 个算例没有距离受浮点误差影响。+1e-9 是防御性写法。
     x, y = np.array([0.0, 3.0]), np.array([0.0, 4.0])
     assert distance_matrix(x, y, "truncate1")[0, 1] == 5.0
 

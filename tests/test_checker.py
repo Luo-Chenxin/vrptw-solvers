@@ -58,6 +58,16 @@ def test_late(tiny):
     assert any("客户 3" in e and "迟到" in e for e in res.errors)
 
 
+def test_waiting_causes_late(tiny):
+    # 客户1 的时间窗改成 [10, 20]：3 时刻到达，要等到 10 才能开始服务。
+    # 服务完是 11，再走 4 到客户2 是 15 > 12，迟到。
+    # 如果校验器忘了“早到要等待”，会算成 8 到达客户2，误判为可行。
+    tiny.a[1], tiny.b[2] = 10, 12
+    res = check(tiny, [[1, 2], [3]])
+    assert not res.feasible
+    assert any("客户 2" in e and "迟到 3.00" in e for e in res.errors)
+
+
 def test_missing_and_duplicate(tiny):
     assert any("缺失" in e for e in check(tiny, [[1, 2]]).errors)
     assert any("重复" in e for e in check(tiny, [[1, 2], [3, 1]]).errors)
