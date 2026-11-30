@@ -40,8 +40,11 @@ def test_all_files_parse():
         assert np.allclose(np.diag(inst.c), 0)
         assert inst.a[0] == 0 and inst.q[0] == 0
 
+requires_c101 = pytest.mark.skipif(
+    not (DATA / "c101.txt").exists(), reason="缺少 c101.txt"
+)
 
-@pytest.mark.skipif(not (DATA / "c101.txt").exists(), reason="缺少 c101.txt")
+@requires_c101
 def test_c101_header_and_subset():
     inst = load_solomon(DATA / "c101.txt", n=25)
     assert (inst.name, inst.n, inst.K, inst.Q) == ("c101", 25, 25, 200)
@@ -50,15 +53,13 @@ def test_c101_header_and_subset():
     # 客户 1: 45 68 10 912 967 90
     assert (inst.x[1], inst.y[1], inst.q[1], inst.a[1], inst.b[1], inst.s[1]) == (45, 68, 10, 912, 967, 90)
 
-
+@requires_c101
 def test_n_out_of_range():
-    if not (DATA / "c101.txt").exists():
-        pytest.skip()
     with pytest.raises(ValueError):
         load_solomon(DATA / "c101.txt", n=101)
 
 
-@pytest.mark.skipif(not (DATA / "c101.txt").exists(), reason="缺少 c101.txt")
+@requires_c101
 def test_arc_preprocessing_keeps_bks_arcs():
     """预处理删掉的弧绝不能出现在已知最优解里（删弧必须是安全的）。"""
     from .test_checker import C101_BKS
