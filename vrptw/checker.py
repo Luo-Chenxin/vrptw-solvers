@@ -60,4 +60,4 @@ def check(inst: Instance, routes: list[list[int]], eps: float = EPS) -> CheckRes
             total += inst.c[prev, c]
             prev = c
 
-    return CheckResult(not errors, total, len(routes), errors)
+    return CheckResult(not errors, float(total), len(routes), errors)
