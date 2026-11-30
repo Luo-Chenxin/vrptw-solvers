@@ -20,7 +20,7 @@ def test_table_covers_all_instances():
 def test_known_values():
     assert get_bks("c101", 25) == 191.3
     assert get_bks("C101", 100) == 827.3          # 大小写不敏感
-    assert get_bks("r204", 100) is None           # 2007 年的表里没有
+    assert get_bks("r204", 100) == 731.3          # 另一个来源
     assert get_bks("c101", 100, "double") is None  # 没有这个口径就返回 None
 
 
