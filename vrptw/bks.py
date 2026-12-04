@@ -28,4 +28,5 @@ def gap(obj: float, bks: float | None) -> float | None:
     """gap = (obj - BKS) / BKS × 100%。没有 BKS 时返回 None。"""
     if bks is None:
         return None
-    return (obj - bks) / bks * 100
+    g = (obj - bks) / bks * 100
+    return 0.0 if abs(g) < 1e-9 else g     # 浮点误差会产生 -0.00%，归零

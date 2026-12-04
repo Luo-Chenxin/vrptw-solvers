@@ -27,3 +27,7 @@ def test_known_values():
 def test_gap():
     assert gap(110, 100) == pytest.approx(10)
     assert gap(100, None) is None
+
+
+def test_gap_no_negative_zero():
+    assert str(round(gap(191.29999999999998, 191.3), 2)) == "0.0"
