@@ -1,8 +1,8 @@
 """统一实验入口：对选定的算例 x 规模 x 方法求解，所有解都经 checker 校验和重算目标值。
 
 例子：
-    # 25 客户，每类第一个算例，两种方法，各 60 秒
-    uv run python experiments/run.py --n 25 --methods mip ortools --time-limit 60
+    # 25 客户，每类第一个算例，三种方法，各 60 秒
+    uv run python experiments/run.py --n 25 --methods mip ortools alns --time-limit 60
     # 指定算例，画全部三种图（路线图 / 时间线图 / 收敛曲线对比）
     uv run python experiments/run.py --n 50 --instances c101 r101 rc101 --methods mip ortools \
         --plot routes timeline convergence
@@ -31,14 +31,17 @@ DATA = ROOT / "data" / "solomon"
 DEFAULT_INSTANCES = ["c101", "c201", "r101", "r201", "rc101", "rc201"]
 
 
-def run_method(method: str, inst, time_limit: float):
-    # 按需导入：没装 gurobipy 的机器也能只跑 OR-Tools
+def run_method(method: str, inst, time_limit: float, seed: int):
+    # 按需导入：没装 gurobipy 的机器也能只跑 OR-Tools / ALNS
     if method == "mip":
         from vrptw.mip_gurobi import solve
         return solve(inst, time_limit=time_limit)
     if method == "ortools":
         from vrptw.ortools_routing import solve
         return solve(inst, time_limit=time_limit)
+    if method == "alns":
+        from vrptw.alns_py import solve
+        return solve(inst, time_limit=time_limit, seed=seed)
     raise ValueError(f"未知方法 {method}")
 
 
@@ -49,6 +52,7 @@ def main():
     ap.add_argument("--instances", nargs="+", default=None,
                     help="算例名，或类别前缀如 c1 r2 rc1（会匹配该类全部算例）")
     ap.add_argument("--time-limit", type=float, default=60)
+    ap.add_argument("--seed", type=int, default=42, help="ALNS 随机种子")
     ap.add_argument("--dist-mode", default="truncate1", choices=["truncate1", "double"])
     ap.add_argument("--tag", default=None, help="输出文件名，默认用时间戳")
     ap.add_argument("--plot", nargs="*", default=None,
@@ -71,7 +75,7 @@ def main():
             bks = get_bks(name, n, args.dist_mode)
             traces = {}                     # 本算例各方法的收敛轨迹，画 convergence 用
             for method in args.methods:
-                sol = run_method(method, inst, args.time_limit)
+                sol = run_method(method, inst, args.time_limit, seed=args.seed)
                 res = check(inst, sol.routes) if sol.routes else None
                 feasible = bool(res and res.feasible)
                 obj = res.distance if feasible else None     # 目标值以裁判为准
@@ -86,6 +90,7 @@ def main():
                     # 最后一次改进的时刻：OR-Tools 总会用满时间，这一列才看得出它多快收敛
                     "time_to_best_s": round(m["trace"][-1][0], 2) if m.get("trace") else None,
                     "time_limit": args.time_limit,
+                    "seed": m.get("seed"),
                     "dist_mode": args.dist_mode,
                 }
                 rows.append(row)
@@ -95,7 +100,7 @@ def main():
 
                 (sol_dir / f"{method}_{name}_{n}.json").write_text(json.dumps(
                     {"routes": [list(map(int, r)) for r in sol.routes], "row": row,
-                     "trace": m.get("trace", [])}))
+                     "trace": m.get("trace", []), "meta": m}))
                 traces[method] = [tuple(p) for p in m.get("trace") or []]
                 if args.plot is not None and feasible:
                     g = f"{row['gap_pct']:.2f}%" if row["gap_pct"] is not None else "n/a"
