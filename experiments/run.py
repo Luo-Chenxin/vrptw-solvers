@@ -2,14 +2,15 @@
 
 例子：
     # 25 客户，每类第一个算例，两种方法，各 60 秒
-    uv run python experiments/run.py --n 25 --methods mip ortools --time-limit 60 --plot
-    # 指定算例
-    uv run python experiments/run.py --n 50 --instances c101 r101 rc101 --methods mip
+    uv run python experiments/run.py --n 25 --methods mip ortools --time-limit 60
+    # 指定算例，画全部三种图（路线图 / 时间线图 / 收敛曲线对比）
+    uv run python experiments/run.py --n 50 --instances c101 r101 rc101 --methods mip ortools \
+        --plot routes timeline convergence
 
 输出：
     results/<tag>.csv                     每行一次求解
     results/solutions/<tag>/*.json        路线（之后画图、做 warm start 用）
-    results/plots/<tag>/*.png             路线图（加 --plot 时）
+    results/plots/<tag>/*.png             图（加 --plot 时）
 """
 
 from __future__ import annotations
@@ -50,7 +51,11 @@ def main():
     ap.add_argument("--time-limit", type=float, default=60)
     ap.add_argument("--dist-mode", default="truncate1", choices=["truncate1", "double"])
     ap.add_argument("--tag", default=None, help="输出文件名，默认用时间戳")
-    ap.add_argument("--plot", action="store_true")
+    ap.add_argument("--plot", nargs="*", default=None,
+                    choices=["routes", "timeline", "convergence"],
+                    help="画图开关兼图种选择：不带 --plot 不画任何图；"
+                         "--plot 后面接什么画什么（routes 路线图 / timeline 时间线图 / "
+                         "convergence 各方法收敛曲线对比）")
     args = ap.parse_args()
 
     names = _expand(args.instances or DEFAULT_INSTANCES)
@@ -64,6 +69,7 @@ def main():
         for name in names:
             inst = load_solomon(DATA / f"{name}.txt", n=n, dist_mode=args.dist_mode)
             bks = get_bks(name, n, args.dist_mode)
+            traces = {}                     # 本算例各方法的收敛轨迹，画 convergence 用
             for method in args.methods:
                 sol = run_method(method, inst, args.time_limit)
                 res = check(inst, sol.routes) if sol.routes else None
@@ -90,12 +96,26 @@ def main():
                 (sol_dir / f"{method}_{name}_{n}.json").write_text(json.dumps(
                     {"routes": [list(map(int, r)) for r in sol.routes], "row": row,
                      "trace": m.get("trace", [])}))
-                if args.plot and feasible:
-                    from vrptw.plot import plot_routes
+                traces[method] = [tuple(p) for p in m.get("trace") or []]
+                if args.plot is not None and feasible:
                     g = f"{row['gap_pct']:.2f}%" if row["gap_pct"] is not None else "n/a"
-                    plot_routes(inst, sol.routes,
-                                f"{name.upper()}-{n} {method}: {obj:.1f} (gap {g}, {res.n_vehicles} veh)",
-                                plot_dir / f"{method}_{name}_{n}.png")
+                    if "routes" in args.plot:
+                        from vrptw.plot import plot_routes
+                        plot_routes(inst, sol.routes,
+                                    f"{name.upper()}-{n} {method}: {obj:.1f} (gap {g}, {res.n_vehicles} veh)",
+                                    plot_dir / f"{method}_{name}_{n}.png")
+                    if "timeline" in args.plot:
+                        from vrptw.plot import plot_timeline
+                        plot_timeline(inst, sol.routes,
+                                      f"{name.upper()}-{n} {method}: {obj:.1f} (gap {g})",
+                                      plot_dir / f"timeline_{method}_{name}_{n}.png")
+
+            # 收敛曲线是每个算例一张的跨方法对比图，要等方法循环跑完
+            if args.plot is not None and "convergence" in args.plot:
+                from vrptw.plot import plot_convergence
+                plot_convergence(traces, bks=bks,
+                                 title=f"{name.upper()}-{n} convergence",
+                                 path=plot_dir / f"conv_{name}_{n}.png")
 
     df = pd.DataFrame(rows)
     out = ROOT / "results" / f"{tag}.csv"
