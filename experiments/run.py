@@ -3,6 +3,9 @@
 例子：
     # 25 客户，每类第一个算例，三种方法，各 60 秒
     uv run python experiments/run.py --n 25 --methods mip ortools alns --time-limit 60
+    # 50 客户，Python / C++ ALNS 同配置对比
+    uv run python experiments/run.py --n 50 --instances c101 r101 rc101 \
+        --methods alns alns_cpp --alns-config full --seed 42
     # 指定算例，画全部三种图（路线图 / 时间线图 / 收敛曲线对比）
     uv run python experiments/run.py --n 50 --instances c101 r101 rc101 --methods mip ortools \
         --plot routes timeline convergence
@@ -42,6 +45,9 @@ def run_method(method: str, inst, time_limit: float, seed: int,
         return solve(inst, time_limit=time_limit)
     if method == "alns":
         from vrptw.alns_py import solve
+        return solve(inst, time_limit=time_limit, seed=seed, config=alns_config)
+    if method == "alns_cpp":
+        from vrptw.alns_cpp import solve
         return solve(inst, time_limit=time_limit, seed=seed, config=alns_config)
     raise ValueError(f"未知方法 {method}")
 
