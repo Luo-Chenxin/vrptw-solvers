@@ -44,9 +44,9 @@
 
 gap 只与同实例、同规模、同距离口径的 BKS 比较：
 
-```math
-\operatorname{gap}=\frac{\operatorname{obj}-\operatorname{BKS}}{\operatorname{BKS}}\times 100\%.
-```
+$$
+\text{gap}=\frac{\text{obj}-\text{BKS}}{\text{BKS}}\times 100\%.
+$$
 
 checker 独立于所有求解器，检查客户缺失／重复、空路线、车辆数、容量、客户时间窗和仓库返回时间。求解器内部目标只用于搜索，CSV 中的目标值由 checker 在原始尺度实例上重算。
 
