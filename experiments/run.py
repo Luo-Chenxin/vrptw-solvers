@@ -35,8 +35,10 @@ DEFAULT_INSTANCES = ["c101", "c201", "r101", "r201", "rc101", "rc201"]
 
 
 def run_method(method: str, inst, time_limit: float, seed: int,
-               alns_config: str):
-    # 按需导入：没装 gurobipy 的机器也能只跑 OR-Tools / ALNS
+               alns_config: str, routefinder_checkpoint=None,
+               routefinder_decode: str = "greedy",
+               routefinder_device: str = "auto"):
+    # 按需导入：没装 gurobipy / torch 的机器也能只跑其余方法
     if method == "mip":
         from vrptw.mip_gurobi import solve
         return solve(inst, time_limit=time_limit)
@@ -49,6 +51,10 @@ def run_method(method: str, inst, time_limit: float, seed: int,
     if method == "alns_cpp":
         from vrptw.alns_cpp import solve
         return solve(inst, time_limit=time_limit, seed=seed, config=alns_config)
+    if method == "routefinder":
+        from vrptw.learned import solve
+        return solve(inst, checkpoint=routefinder_checkpoint,
+                     decode=routefinder_decode, device=routefinder_device, seed=seed)
     raise ValueError(f"未知方法 {method}")
 
 
@@ -63,6 +69,12 @@ def main():
     ap.add_argument("--alns-config", default="baseline",
                     help="ALNS 配置：baseline / full / no_shaw / no_regret / "
                          "equal_weight / improve_only")
+    ap.add_argument("--routefinder-checkpoint", default=None,
+                    help="RF-TE 官方 checkpoint 路径；methods 含 routefinder 时必填")
+    ap.add_argument("--routefinder-decode", default="greedy",
+                    choices=["greedy", "dihedral8"], help="单次贪心或官方 8 增强解码")
+    ap.add_argument("--routefinder-device", default="auto",
+                    help="auto / cpu / cuda / cuda:0 等；auto默认有 GPU 时用 GPU")
     ap.add_argument("--dist-mode", default="truncate1", choices=["truncate1", "double"])
     ap.add_argument("--tag", default=None, help="输出文件名，默认用时间戳")
     ap.add_argument("--plot", nargs="*", default=None,
@@ -71,6 +83,8 @@ def main():
                          "--plot 后面接什么画什么（routes 路线图 / timeline 时间线图 / "
                          "convergence 各方法收敛曲线对比）")
     args = ap.parse_args()
+    if "routefinder" in args.methods and not args.routefinder_checkpoint:
+        ap.error("--methods 含 routefinder 时必须提供 --routefinder-checkpoint")
 
     names = _expand(args.instances or DEFAULT_INSTANCES)
     tag = args.tag or datetime.now().strftime("run_%Y%m%d_%H%M%S")
@@ -85,8 +99,13 @@ def main():
             bks = get_bks(name, n, args.dist_mode)
             traces = {}                     # 本算例各方法的收敛轨迹，画 convergence 用
             for method in args.methods:
-                sol = run_method(method, inst, args.time_limit, seed=args.seed,
-                                 alns_config=args.alns_config)
+                sol = run_method(
+                    method, inst, args.time_limit, seed=args.seed,
+                    alns_config=args.alns_config,
+                    routefinder_checkpoint=args.routefinder_checkpoint,
+                    routefinder_decode=args.routefinder_decode,
+                    routefinder_device=args.routefinder_device,
+                )
                 res = check(inst, sol.routes) if sol.routes else None
                 feasible = bool(res and res.feasible)
                 obj = res.distance if feasible else None     # 目标值以裁判为准
@@ -97,10 +116,12 @@ def main():
                     "vehicles": res.n_vehicles if res else None,
                     "bks": bks, "gap_pct": gap(obj, bks) if obj is not None else None,
                     "bound": m.get("bound"), "status": m.get("status"),
-                    "time_s": round(m["runtime"], 2),
+                    # 保留微秒级精度：神经推理可能远快于 0.01 秒。
+                    "time_s": round(m["runtime"], 6),
                     # 最后一次改进的时刻：OR-Tools 总会用满时间，这一列才看得出它多快收敛
-                    "time_to_best_s": round(m["trace"][-1][0], 2) if m.get("trace") else None,
-                    "time_limit": args.time_limit,
+                    "time_to_best_s": (round(m["trace"][-1][0], 6)
+                                       if m.get("trace") else None),
+                    "time_limit": m.get("time_limit", args.time_limit),
                     "seed": m.get("seed"),
                     "dist_mode": args.dist_mode,
                 }

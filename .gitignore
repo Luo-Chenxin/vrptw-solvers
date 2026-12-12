@@ -30,3 +30,6 @@ build/
 .idea/
 .ipynb_checkpoints/
 .DS_Store
+
+# 模型
+checkpoints/

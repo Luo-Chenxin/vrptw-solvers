@@ -12,9 +12,26 @@ dependencies = [
     "pandas>=3.1.1",
 ]
 
+[project.optional-dependencies]
+routefinder = [
+    # RF-TE 官方源码固定到 v0.4.0；基础安装不会拉入 PyTorch。
+    "routefinder @ git+https://github.com/ai4co/routefinder.git@v0.4.0",
+    # 固定同期依赖，保留旧 checkpoint 反序列化所需的 CompositeSpec。
+    "torch==2.7.1",
+    "torchrl==0.9.0",
+    "tensordict==0.9.1",
+    "lightning==2.5.2",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+]
+
+[tool.uv]
+# 覆盖 RouteFinder 对 RL4CO main 的浮动依赖，避免 Git 来源冲突。
+override-dependencies = [
+    "rl4co @ git+https://github.com/ai4co/rl4co.git@v0.6.0",
 ]
 
 [build-system]

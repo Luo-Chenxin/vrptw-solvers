@@ -71,6 +71,51 @@ def plot_convergence(traces: dict[str, list], bks: float | None = None,
     return ax
 
 
+def plot_quality_time(records, path: str | Path, title: str = "",
+                      group_by: str = "label"):
+    """画质量—时间散点图；小点逐次运行，大菱形是各方法均值。
+
+    只绘制 checker 可行且具有效 gap、正耗时的运行。不可行运行仍应保留在
+    原始 CSV 和可行率汇总中，不通过删数据提高表观可行率。
+    """
+    import pandas as pd
+
+    df = pd.DataFrame(records)
+    required = {group_by, "feasible", "time_s", "gap_pct"}
+    missing = required - set(df.columns)
+    if missing:
+        raise ValueError(f"质量—时间图缺少列：{sorted(missing)}")
+    valid = df[
+        df["feasible"].fillna(False).astype(bool)
+        & pd.to_numeric(df["time_s"], errors="coerce").gt(0)
+        & pd.to_numeric(df["gap_pct"], errors="coerce").notna()
+    ].copy()
+    if valid.empty:
+        raise ValueError("没有可绘制的可行运行")
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    labels = dict.fromkeys(valid[group_by].tolist())
+    for label in labels:
+        group = valid[valid[group_by] == label]
+        points = ax.scatter(group["time_s"], group["gap_pct"], s=34, alpha=0.6,
+                            label=str(label))
+        color = points.get_facecolor()[0]
+        ax.scatter(group["time_s"].mean(), group["gap_pct"].mean(), s=130,
+                   marker="D", color=color, edgecolor="black", linewidth=0.7,
+                   zorder=4, label="_nolegend_")
+    ax.set_xscale("log")
+    ax.axhline(0, color="black", ls=":", lw=1)
+    ax.set_xlabel("time (s, log scale)")
+    ax.set_ylabel("gap to BKS (%)")
+    ax.set_title(title, fontsize=10)
+    ax.legend(fontsize=8)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return ax
+
+
 def plot_timeline(inst: Instance, routes: list[list[int]], title: str = "",
                   path: str | Path | None = None):
     """时间线图：每辆车一行，画出行驶、等待、服务三种状态。
